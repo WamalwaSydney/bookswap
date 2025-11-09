@@ -14,6 +14,7 @@ class SwapOffer {
   final String ownerName;
   final SwapStatus status;
   final DateTime createdAt;
+  final DateTime? updatedAt; // Add this field
   final String? chatId;
 
   SwapOffer({
@@ -26,12 +27,14 @@ class SwapOffer {
     required this.ownerName,
     required this.status,
     required this.createdAt,
+    this.updatedAt, // Add this
     this.chatId,
   });
 
   /// Create an object from Firestore data
   factory SwapOffer.fromMap(Map<String, dynamic> map, String id) {
     DateTime createdAt;
+    DateTime? updatedAt;
 
     final createdAtValue = map['createdAt'];
     if (createdAtValue is Timestamp) {
@@ -40,6 +43,14 @@ class SwapOffer {
       createdAt = DateTime.tryParse(createdAtValue) ?? DateTime.now();
     } else {
       createdAt = DateTime.now();
+    }
+
+    // Handle updatedAt
+    final updatedAtValue = map['updatedAt'];
+    if (updatedAtValue is Timestamp) {
+      updatedAt = updatedAtValue.toDate();
+    } else if (updatedAtValue is String) {
+      updatedAt = DateTime.tryParse(updatedAtValue);
     }
 
     return SwapOffer(
@@ -52,6 +63,7 @@ class SwapOffer {
       ownerName: map['ownerName'] ?? '',
       status: statusFromString(map['status'] ?? 'pending'),
       createdAt: createdAt,
+      updatedAt: updatedAt, // Add this
       chatId: map['chatId'] as String?,
     );
   }
@@ -67,6 +79,7 @@ class SwapOffer {
       'ownerName': ownerName,
       'status': statusToString(status),
       'createdAt': Timestamp.fromDate(createdAt),
+      'updatedAt': updatedAt != null ? Timestamp.fromDate(updatedAt!) : null, // Add this
       'chatId': chatId,
     };
   }
@@ -109,6 +122,7 @@ class SwapOffer {
     String? ownerName,
     SwapStatus? status,
     DateTime? createdAt,
+    DateTime? updatedAt, // Add this
     String? chatId,
   }) {
     return SwapOffer(
@@ -121,8 +135,10 @@ class SwapOffer {
       ownerName: ownerName ?? this.ownerName,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt, // Add this
       chatId: chatId ?? this.chatId,
     );
   }
+
 }
 

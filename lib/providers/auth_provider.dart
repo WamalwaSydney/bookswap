@@ -32,8 +32,16 @@ class AuthProvider with ChangeNotifier {
       _user = null;
     } else {
       _firebaseUser = firebaseUser;
+
+      // CRITICAL FIX: Load user data before setting authenticated status
       await _loadUserData(firebaseUser.uid);
-      _status = AuthStatus.authenticated;
+
+      // Only set authenticated if we have user data
+      if (_user != null) {
+        _status = AuthStatus.authenticated;
+      } else {
+        _status = AuthStatus.unauthenticated;
+      }
     }
     notifyListeners();
   }
@@ -43,9 +51,12 @@ class AuthProvider with ChangeNotifier {
       final doc = await _firestore.collection('users').doc(uid).get();
       if (doc.exists) {
         _user = UserModel.fromMap(doc.data()!, uid);
+        debugPrint('✅ User data loaded: ${_user?.name}');
+      } else {
+        debugPrint('❌ User document not found for uid: $uid');
       }
     } catch (e) {
-      debugPrint('Error loading user data: $e');
+      debugPrint('❌ Error loading user data: $e');
     }
   }
 
@@ -62,8 +73,10 @@ class AuthProvider with ChangeNotifier {
 
       final User? user = result.user;
       if (user != null) {
+        // Send email verification
         await user.sendEmailVerification();
 
+        // Create user document in Firestore
         final userData = UserModel(
           uid: user.uid,
           email: email,
@@ -74,12 +87,19 @@ class AuthProvider with ChangeNotifier {
 
         await _firestore.collection('users').doc(user.uid).set(userData.toMap());
 
+        debugPrint('✅ User created in Firestore: ${user.uid}');
+
+        // Sign out after signup to force email verification
+        await _auth.signOut();
+
         return null;
       }
       return 'Unknown error occurred';
     } on FirebaseAuthException catch (e) {
+      debugPrint('❌ Auth error: ${e.message}');
       return e.message ?? 'Authentication failed';
     } catch (e) {
+      debugPrint('❌ Signup error: $e');
       return e.toString();
     }
   }
@@ -99,10 +119,13 @@ class AuthProvider with ChangeNotifier {
         return 'Please verify your email before logging in. Check your inbox.';
       }
 
+      // User data will be loaded automatically by authStateChanges listener
       return null;
     } on FirebaseAuthException catch (e) {
+      debugPrint('❌ Sign in error: ${e.message}');
       return e.message ?? 'Authentication failed';
     } catch (e) {
+      debugPrint('❌ Sign in error: $e');
       return e.toString();
     }
   }
@@ -119,6 +142,14 @@ class AuthProvider with ChangeNotifier {
     final user = _auth.currentUser;
     if (user != null && !user.emailVerified) {
       await user.sendEmailVerification();
+    }
+  }
+
+  // Manual refresh method in case data doesn't load
+  Future<void> refreshUserData() async {
+    if (_firebaseUser != null) {
+      await _loadUserData(_firebaseUser!.uid);
+      notifyListeners();
     }
   }
 }
